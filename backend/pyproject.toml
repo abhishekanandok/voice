@@ -1,0 +1,29 @@
+[project]
+name = "arogya-voice"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Abhishek Anand", email = "112304737+abhishekanandok@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "loguru>=0.7.3",
+    "motor>=3.7.1",
+    "numpy>=2.5.5",
+    "pipecat-ai[google,local-smart-turn,runner,silero,webrtc,websocket]>=1.18.0",
+    "pydantic-settings>=2.16.4",
+    "pymongo>=4.20.2",
+    "python-dotenv>=1.2.4",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+arogya-voice = "arogya_voice.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"

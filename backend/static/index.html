@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arogya Voice — Console</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">Arogya Voice <span>healthcare voice agent console</span></div>
+    <nav>
+      <button class="tab active" data-tab="patients">Patients</button>
+      <button class="tab" data-tab="kb">Knowledge base</button>
+      <button class="tab" data-tab="calls">Call history</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ PATIENTS ============ -->
+    <section id="tab-patients" class="tabpane active">
+      <div class="col list">
+        <div class="row">
+          <input id="patient-search" placeholder="Search name / phone" />
+          <button id="btn-new-patient" class="primary">+ New</button>
+        </div>
+        <ul id="patient-list"></ul>
+      </div>
+
+      <div class="col detail">
+        <div id="patient-empty" class="empty">Select a patient or create a new one.</div>
+
+        <form id="patient-form" class="card hidden">
+          <h3 id="form-title">New patient</h3>
+          <div class="grid2">
+            <label>Name<input name="name" required /></label>
+            <label>Phone<input name="phone" required placeholder="98XXXXXXXX" /></label>
+            <label>Date of birth<input name="dob" type="date" required /></label>
+            <label>Gender
+              <select name="gender"><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select>
+            </label>
+            <label>Preferred language
+              <select name="preferred_language">
+                <option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="en">English</option>
+              </select>
+            </label>
+            <label>City<input name="city" /></label>
+          </div>
+          <label>Conditions (comma separated)<input name="conditions" placeholder="Type 2 diabetes, Hypertension" /></label>
+          <label>Medications (one per line: name | dose | frequency)
+            <textarea name="medications" rows="3" placeholder="Metformin | 500 mg | twice daily"></textarea>
+          </label>
+          <label>Allergies (comma separated)<input name="allergies" /></label>
+          <label>Notes<textarea name="notes" rows="2"></textarea></label>
+          <label class="check"><input type="checkbox" name="consent_recording" checked /> Patient consented to call recording (DPDP)</label>
+          <div class="row end">
+            <button type="button" id="btn-cancel-form">Cancel</button>
+            <button type="submit" class="primary">Save</button>
+          </div>
+        </form>
+
+        <div id="patient-detail" class="hidden">
+          <div class="card">
+            <div class="row between">
+              <div>
+                <h2 id="pd-name"></h2>
+                <div id="pd-meta" class="muted"></div>
+              </div>
+              <div class="row">
+                <button id="btn-edit">Edit</button>
+                <button id="btn-delete" class="danger">Delete</button>
+              </div>
+            </div>
+            <div id="pd-clinical" class="clinical"></div>
+          </div>
+          <div class="card">
+            <h3>Memory: facts from calls <span class="muted small">(unverified until staff approves)</span></h3>
+            <ul id="pd-facts" class="facts"></ul>
+          </div>
+          <div class="grid2">
+            <div class="card"><h3>Appointments</h3><ul id="pd-appts" class="simple"></ul></div>
+            <div class="card"><h3>Recent calls</h3><ul id="pd-calls" class="simple"></ul></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col console">
+        <div class="card">
+          <h3>Call console</h3>
+          <div id="call-patient" class="muted">No patient selected</div>
+          <div class="row">
+            <button id="btn-web-call" class="primary" disabled>🎙️ Talk in browser</button>
+            <button id="btn-phone-call" disabled>📞 Call phone (Exotel)</button>
+          </div>
+          <button id="btn-hangup" class="danger hidden">⏹ Hang up</button>
+          <div id="call-status" class="status">idle</div>
+          <audio id="bot-audio" autoplay></audio>
+        </div>
+        <div class="card grow">
+          <div class="row between"><h3>Live transcript &amp; agent log</h3><label class="check small"><input type="checkbox" id="show-all" /> all events</label></div>
+          <div id="live" class="live"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ KNOWLEDGE BASE ============ -->
+    <section id="tab-kb" class="tabpane">
+      <div class="col detail">
+        <form id="kb-form" class="card">
+          <h3>Add knowledge document</h3>
+          <p class="muted small">Only clinic-approved content. The agent answers clinic questions ONLY from this knowledge base.</p>
+          <div class="grid2">
+            <label>Title<input name="title" required /></label>
+            <label>Department<input name="department" value="general" /></label>
+          </div>
+          <label>Upload .txt / .md <input type="file" id="kb-file" accept=".txt,.md,.markdown" /></label>
+          <label>Content (use # headings and blank lines between sections / FAQ pairs)<textarea name="text" rows="12" required></textarea></label>
+          <div class="row end"><button class="primary" type="submit">Ingest</button></div>
+        </form>
+        <div class="card">
+          <h3>Test retrieval</h3>
+          <div class="row"><input id="kb-query" placeholder="e.g. HbA1c test se pehle khana kha sakte hain?" /><button id="btn-kb-search">Search</button></div>
+          <div id="kb-results"></div>
+        </div>
+      </div>
+      <div class="col list wide">
+        <div class="card"><h3>Documents</h3><ul id="kb-list" class="simple"></ul></div>
+      </div>
+    </section>
+
+    <!-- ============ CALLS ============ -->
+    <section id="tab-calls" class="tabpane">
+      <div class="col list wide"><ul id="call-list" class="simple clickable"></ul></div>
+      <div class="col detail"><div id="call-detail" class="card">Select a call.</div></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

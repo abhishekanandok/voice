@@ -1,0 +1,18 @@
+# Secrets
+.env
+*.env.local
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[oc]
+*.egg-info/
+build/
+dist/
+
+# Runtime output (may contain patient audio/PII)
+logs/
+*.wav
+
+# Claude Code local-only settings
+.claude/settings.local.json
