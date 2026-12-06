@@ -2,7 +2,6 @@
 name = "arogya-voice"
 version = "0.1.0"
 description = "Multilingual AI phone receptionist for Indian clinics (Hindi, English, Hinglish)"
-readme = "README.md"
 authors = [
     { name = "Abhishek Anand", email = "112304737+abhishekanandok@users.noreply.github.com" }
 ]
