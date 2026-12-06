@@ -4,7 +4,7 @@
 
 Built with [Pipecat](https://github.com/pipecat-ai/pipecat), Google Gemini, Google Cloud Text-to-Speech, MongoDB and [Exotel](https://exotel.com) telephony.
 
-<div style="position: relative; padding-bottom: 62.5%; height: 0;"><iframe src="https://www.loom.com/embed/4c759967a5f549e9a0a07f53b3c23e38" frameborder="0" webkitallowfullscreen mozallowfullscreen allowfullscreen style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></iframe></div>
+Loom Video - https://www.loom.com/share/4c759967a5f549e9a0a07f53b3c23e38
 
 <img width="1898" height="1135" alt="Dashboard: patients and live call transcript" src="https://github.com/user-attachments/assets/0995c317-45d6-4fa4-87f2-ef2c6a954e34" />
 <img width="1918" height="1139" alt="Dashboard: knowledge base and call history" src="https://github.com/user-attachments/assets/3aaccd5f-33fa-4302-a426-22c449cfc369" />
