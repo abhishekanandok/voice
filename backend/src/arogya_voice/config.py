@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     clinic_name: str = "Arogya Clinic"
     timezone: str = "Asia/Kolkata"
     require_identity_verification: bool = True
+    # SmartTurn waits this long in silence before ending a turn it judged INCOMPLETE. Pipecat's default is 3 s,
+    # which on phone calls added ~2.6 s to short replies ("Hello.", "Nothing.", "2002").
+    turn_fallback_secs: float = 1.0
     rag_min_score: float = 0.65  # cosine threshold below which RAG returns found=false
     log_level: str = "INFO"
     host: str = "0.0.0.0"

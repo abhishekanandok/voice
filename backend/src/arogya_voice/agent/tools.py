@@ -11,8 +11,9 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
-from pipecat.frames.frames import EndWorkerFrame, FunctionCallResultProperties, TTSSpeakFrame
+from pipecat.frames.frames import EndWorkerFrame, FunctionCallResultProperties, LLMUpdateSettingsFrame, TTSSpeakFrame
 from pipecat.processors.frame_processor import FrameDirection
+from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.llm_service import FunctionCallParams
 from pymongo.errors import DuplicateKeyError
 
@@ -97,6 +98,13 @@ def build_tools(session: CallSession) -> list[FunctionSchema]:
             session.verified = True
             session.set_fields(identity_verified=True)
             emit(session.call_id, "context", "identity verified → patient record unlocked")
+            # The system prompt still says "LOCKED, call verify_identity"; without this refresh Gemini
+            # re-verified before later actions, costing an extra LLM round (~500 ms).
+            from . import prompts  # local import: prompts imports session, keep tools importable alone
+
+            await params.llm.queue_frame(
+                LLMUpdateSettingsFrame(delta=GoogleLLMService.Settings(system_instruction=prompts.system_prompt(session)))
+            )
             return {"verified": True, "patient_record": session.record_text}, None
         session.failed_verifications += 1
         return {

@@ -7,6 +7,8 @@
 import asyncio
 from datetime import datetime, timezone
 
+from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
@@ -24,6 +26,8 @@ from pipecat.services.google.gemini_live.stt import GeminiSTTService
 from pipecat.services.google.llm import GoogleLLMService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.utils.context.llm_context_summarization import LLMAutoContextSummarizationConfig
 from pipecat.workers.runner import WorkerRunner
 
@@ -42,6 +46,13 @@ from .tts import build_tts, tts_label
 def _vad() -> SileroVADAnalyzer:
     # stop_secs=0.2 is the recommended pairing with the SmartTurn v3 end-of-turn model
     return SileroVADAnalyzer(params=VADParams(stop_secs=0.2))
+
+
+def _turn_strategies() -> UserTurnStrategies:
+    # Same SmartTurn v3 end-of-turn model as Pipecat's default, with a shorter silence fallback.
+    # If the patient was only pausing, they barge in and the turn continues.
+    analyzer = LocalSmartTurnAnalyzerV3(params=SmartTurnParams(stop_secs=get_settings().turn_fallback_secs))
+    return UserTurnStrategies(stop=[TurnAnalyzerUserTurnStopStrategy(turn_analyzer=analyzer)])
 
 
 async def _adaptation_phrases() -> list[str]:
@@ -85,7 +96,7 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
     context = LLMContext(tools=ToolsSchema(standard_tools=build_tools(session)))
     aggregators = LLMContextAggregatorPair(
         context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=_vad()),  # SmartTurn v3 is the default stop strategy
+        user_params=LLMUserAggregatorParams(vad_analyzer=_vad(), user_turn_strategies=_turn_strategies()),
         assistant_params=LLMAssistantAggregatorParams(
             # short-term memory: older turns are auto-summarised to keep the prompt (and TTFT) small
             enable_auto_context_summarization=True,
