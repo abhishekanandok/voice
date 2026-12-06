@@ -24,6 +24,7 @@ from .agent.session import create_session
 from .config import BACKEND_DIR, get_settings
 from .db import close_db, ensure_indexes, get_db
 from .models import FactReview, KBDocIn, PatientIn, PhoneCallStart, new_id
+from .agent.tts import tts_label
 from .telemetry import emit
 from .telephony import ExotelError, handle_exotel_websocket, place_outbound_call
 
@@ -43,7 +44,7 @@ async def lifespan(app: FastAPI):
     s = get_settings()
     await ensure_indexes()
     await rag.load_index()
-    logger.info(f"✅ Arogya Voice ready — dashboard: http://localhost:{s.port}  | llm={s.llm_model} stt={s.stt_model} tts={s.tts_model}")
+    logger.info(f"✅ Arogya Voice ready — dashboard: http://localhost:{s.port}  | llm={s.llm_model} stt={s.stt_model} tts={tts_label()}")
     if s.public_base_url:
         logger.info(f"☎️  Exotel Voicebot URL: {s.public_base_url.replace('https://', 'wss://').rstrip('/')}/ws/exotel")
     yield

@@ -43,6 +43,7 @@ The server does not auto-reload. Restart it after code changes: stop whatever li
 - **Broadcast frames arrive in pairs** (upstream and downstream siblings). Observers dedupe on `broadcast_sibling_id`.
 - **Python regex `\w` does not match Devanagari vowel signs (matras).** Use `\S` or explicit `ऀ-ॿ` ranges in Hindi patterns.
 - **Model choice is measured, not guessed.** `gemini-3.5-flash-lite` is the live LLM (~400 ms to first token). The 3.7 and 3.8 flash models took 1.3–4.8 s and are too slow for calls. Re-benchmark before changing `LLM_MODEL`.
+- **TTS is Google Cloud TTS (Chirp 3 HD), not Gemini TTS**, when `GOOGLE_TTS_CREDENTIALS` points to a service-account key (`backend/gcp-tts-key.json`, git-ignored). Gemini API TTS models are capped at 100 requests/day per model even on paid Tier 1 (a call uses 20-40), and its first audio takes 550-930 ms against ~200 ms for Cloud TTS. Cloud voice names include the locale (`hi-IN-Chirp3-HD-Kore`), so `agent/tts.py` changes the voice on a language switch.
 - **The RAG threshold (`rag_min_score=0.65`) was calibrated** on in-scope and out-of-scope questions. Recalibrate whenever the KB or embedding model changes.
 - **The Exotel account is a trial:** outbound calls only reach verified numbers. Exotel needs a public `wss://` URL (cloudflared or ngrok) and bidirectional streaming enabled on the account.
 

@@ -66,6 +66,13 @@ def system_prompt(s: CallSession) -> str:
     st = get_settings()
     now = datetime.now(st.tz)
     lang = LANG_LABEL.get(s.language, LANG_LABEL["hinglish"])
+    preferred = LANG_LABEL.get(s.preferred_language, LANG_LABEL["hinglish"])
+    if s.language == "en":
+        tone = 'polite Indian English (no Hindi words such as "ji" or "aap")'
+        time_example = '"Tuesday, 10 December, at 11 in the morning"'
+    else:
+        tone = 'respectful Hindi/Hinglish ("ji", "aap")'
+        time_example = '"Tuesday, 10 December, subah 11 baje"'
 
     if s.verified:
         record_block = f"PATIENT RECORD (from clinic database, trusted):\n{s.record_text}"
@@ -85,9 +92,9 @@ def system_prompt(s: CallSession) -> str:
 NOW: {now.strftime("%A, %d %B %Y, %I:%M %p")} (India time).
 
 LANGUAGE AND STYLE
-- Patient's preferred language: {lang}. Always mirror the language the patient actually speaks in their last message (Hindi -> Devanagari, English -> English, mixed -> Hinglish in Roman script).
-- Sound like a warm, respectful Indian clinic receptionist ("ji", "aap"). Maximum 2 short sentences (about 30 words) per reply. Ask one question at a time.
-- Plain spoken text only: no lists, markdown, emojis, symbols or abbreviations. Say dates and times naturally, e.g. "Tuesday, 10 December, subah 11 baje".
+- The patient is CURRENTLY speaking {lang}. Reply ONLY in {lang}, even if earlier turns in this conversation used another language. (Preferred language on record: {preferred}.)
+- Sound like a warm Indian clinic receptionist, in {tone}. Maximum 2 short sentences (about 30 words) per reply. Ask one question at a time.
+- Plain spoken text only: no lists, markdown, emojis, symbols or abbreviations. Say dates and times naturally, e.g. {time_example}.
 
 WHAT YOU CAN DO
 - Tell the patient their upcoming appointments; find free slots; book or cancel appointments.

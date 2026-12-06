@@ -22,7 +22,6 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.services.google.gemini_live.stt import GeminiSTTService
 from pipecat.services.google.llm import GoogleLLMService
-from pipecat.services.google.tts import GeminiTTSService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.utils.context.llm_context_summarization import LLMAutoContextSummarizationConfig
@@ -34,15 +33,11 @@ from ..memory import process_finished_call
 from ..telemetry import emit
 from . import prompts
 from .guards import EmergencyDetector, OutputGuard
+from .language import LanguageTracker
 from .observers import TerminalLogObserver, latency_breakdown_handler
 from .session import CallSession
 from .tools import SLOW_TOOLS, build_tools
-
-TTS_STYLE = (
-    "Speak warmly, calmly and clearly, like a caring receptionist at an Indian clinic. "
-    "Natural Indian accent, moderate pace."
-)
-
+from .tts import build_tts, tts_label
 
 def _vad() -> SileroVADAnalyzer:
     # stop_secs=0.2 is the recommended pairing with the SmartTurn v3 end-of-turn model
@@ -78,15 +73,7 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
             system_instruction=prompts.system_prompt(session),
         ),
     )
-    tts = GeminiTTSService(
-        api_key=st.gemini_api_key,
-        settings=GeminiTTSService.Settings(
-            model=st.tts_model,
-            voice=st.tts_voice,
-            language=Language.EN_IN if lang == "en" else Language.HI_IN,
-            prompt=TTS_STYLE,
-        ),
-    )
+    tts = build_tts(lang)  # Cloud TTS or Gemini TTS; voice/language switched mid-call by LanguageTracker
 
     # Filler speech while slower tools run, so the line is never silent
     @llm.event_handler("on_function_calls_started")
@@ -122,6 +109,7 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
         [
             transport.input(),
             stt,
+            LanguageTracker(session),  # before EmergencyDetector so its script uses the new language
             EmergencyDetector(session),
             user_agg,
             llm,
@@ -143,7 +131,7 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
-        observers=[TerminalLogObserver(cid, st.llm_model, f"{st.tts_model}/{st.tts_voice}"), latency_obs],
+        observers=[TerminalLogObserver(cid, st.llm_model, tts_label()), latency_obs],
         enable_rtvi=False,
         idle_timeout_secs=90,
     )
@@ -151,7 +139,8 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
     async def greet():
         text = prompts.greeting(session)
         emit(cid, "tts", f"scripted greeting (no LLM round-trip): {text!r}")
-        session.add_turn("assistant", text, scripted=True)
+        # No session.add_turn here: TTSSpeakFrame appends to the LLM context, so the
+        # assistant aggregator's on_assistant_turn_stopped already records this turn.
         await worker.queue_frames([TTSSpeakFrame(text)])
 
     @transport.event_handler("on_client_connected")
@@ -169,7 +158,7 @@ async def run_call(transport: BaseTransport, session: CallSession, *, wait_for_c
         cid,
         "call",
         f"CALL START channel={session.channel} patient={p['name']} ({session.patient_id}) lang={lang} "
-        f"verified={session.verified} | stt={st.stt_model} llm={st.llm_model} tts={st.tts_model}",
+        f"verified={session.verified} | stt={st.stt_model} llm={st.llm_model} tts={tts_label()}",
         patient_id=session.patient_id,
         channel=session.channel,
     )

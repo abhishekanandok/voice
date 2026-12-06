@@ -247,8 +247,11 @@ def build_tools(session: CallSession) -> list[FunctionSchema]:
     # --------------------------------------------------------------- schemas
     S = FunctionSchema
     return [
-        S("verify_identity", "Verify the caller is the patient by date of birth.",
-          {"date_of_birth": {"type": "string", "description": "Date of birth as YYYY-MM-DD"}}, ["date_of_birth"], handler=verify_identity),
+        S("verify_identity",
+          "Verify the caller is the patient by date of birth. Call it ONLY when the patient has said the full day, month "
+          "and year. If any part is missing or unclear, ask for it again; never guess or default a part (e.g. to 01).",
+          {"date_of_birth": {"type": "string", "description": "Date of birth as YYYY-MM-DD, every part as the patient said it"}},
+          ["date_of_birth"], handler=verify_identity),
         S("get_upcoming_appointments", "List the patient's upcoming booked appointments.", {}, [], handler=get_upcoming_appointments),
         S("find_available_slots", "Find free appointment slots. All filters optional.",
           {"department": {"type": "string", "description": "e.g. General Medicine, Cardiology, Diabetology, Pediatrics"},

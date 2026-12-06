@@ -24,6 +24,7 @@ class CallSession:
     failed_verifications: int = 0
     emergency: bool = False
     escalated: bool = False
+    spoken_language: str = ""  # set by agent.language.LanguageTracker when the patient switches
     turns: list[dict] = field(default_factory=list)
     _bg: set = field(default_factory=set)
 
@@ -32,8 +33,13 @@ class CallSession:
         return self.snapshot["patient"]
 
     @property
-    def language(self) -> str:
+    def preferred_language(self) -> str:
         return self.patient.get("preferred_language", "hinglish")
+
+    @property
+    def language(self) -> str:
+        """Language to speak right now: what the patient last spoke, else their preference."""
+        return self.spoken_language or self.preferred_language
 
     @property
     def first_name(self) -> str:

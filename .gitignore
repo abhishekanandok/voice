@@ -16,3 +16,7 @@ logs/
 
 # Claude Code local-only settings
 .claude/settings.local.json
+
+# Google Cloud service-account keys
+*-key.json
+gcp-*.json

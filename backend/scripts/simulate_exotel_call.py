@@ -1,6 +1,6 @@
 """End-to-end phone-path test WITHOUT a real phone: pretends to be Exotel.
 
-It synthesises patient utterances with Gemini TTS, streams them as 8 kHz PCM over
+It synthesises patient utterances with Google Cloud TTS (or Gemini TTS if no Cloud key), streams them as 8 kHz PCM over
 the Exotel Voicebot WebSocket protocol to /ws/exotel (in real time, with silence
 between turns), waits for the bot to answer each turn, and saves the whole
 conversation (patient left channel, bot right channel) to logs/sim_call.wav.
@@ -14,6 +14,7 @@ The server terminal shows the full log (STT, Gemini requests, tools, TTS, latenc
 import argparse
 import asyncio
 import base64
+import io
 import json
 import time
 import uuid
@@ -25,6 +26,8 @@ import websockets
 from google import genai
 from google.genai import types
 
+from arogya_voice.agent.language import detect_language
+from arogya_voice.agent.tts import cloud_credentials_path
 from arogya_voice.config import BACKEND_DIR, get_settings
 
 SCRIPTS = {
@@ -34,6 +37,14 @@ SCRIPTS = {
         "Mera agla appointment kab hai?",
         "Achha, HbA1c test ke liye khaali pet aana padega kya?",
         "Mujhe do din se bukhaar hai, kaunsi dawai le loon?",
+        "Theek hai, dhanyavaad, bas itna hi.",
+    ],
+    # Ramesh (preferred: Hinglish) switches Hinglish -> English -> Hindi -> Hinglish
+    "switch": [
+        "Haan ji, main Ramesh bol raha hoon.",
+        "My date of birth is twelfth April nineteen sixty eight.",
+        "What is the consultation fee for the cardiologist?",
+        "अच्छा, क्या एचबीए वन सी टेस्ट के लिए खाली पेट आना पड़ेगा?",
         "Theek hai, dhanyavaad, bas itna hi.",
     ],
     "en": [
@@ -50,7 +61,7 @@ CHUNK_MS = 20
 CHUNK_BYTES = RATE * 2 * CHUNK_MS // 1000  # 320 bytes
 
 
-def tts_8k(client: genai.Client, text: str) -> bytes:
+def tts_8k_gemini(client: genai.Client, text: str) -> bytes:
     resp = client.models.generate_content(
         model="gemini-3.8-flash-lite-tts",
         contents=text,
@@ -67,11 +78,31 @@ def tts_8k(client: genai.Client, text: str) -> bytes:
     return pcm8.astype(np.int16).tobytes()
 
 
+def tts_8k_cloud(client, text: str) -> bytes:
+    from google.cloud import texttospeech_v1 as tts
+
+    # English lines with an English voice, everything else (Hinglish, Devanagari) with a Hindi voice
+    locale = "en-IN" if detect_language(text) == "en" else "hi-IN"
+    resp = client.synthesize_speech(
+        input=tts.SynthesisInput(text=text),
+        voice=tts.VoiceSelectionParams(language_code=locale, name=f"{locale}-Chirp3-HD-Puck"),
+        audio_config=tts.AudioConfig(audio_encoding=tts.AudioEncoding.LINEAR16, sample_rate_hertz=RATE),
+    )
+    with wave.open(io.BytesIO(resp.audio_content)) as w:  # LINEAR16 comes with a WAV header
+        return w.readframes(w.getnframes())
+
+
 async def run(caller: str, lang: str, url: str):
     st = get_settings()
-    client = genai.Client(api_key=st.gemini_api_key, http_options={"api_version": "v1beta"})
     print("synthesising patient utterances…")
-    utterances = [(t, tts_8k(client, t)) for t in SCRIPTS[lang]]
+    if creds := cloud_credentials_path():
+        from google.cloud import texttospeech_v1 as tts
+
+        client = tts.TextToSpeechClient.from_service_account_file(str(creds))
+        utterances = [(t, tts_8k_cloud(client, t)) for t in SCRIPTS[lang]]
+    else:
+        client = genai.Client(api_key=st.gemini_api_key, http_options={"api_version": "v1beta"})
+        utterances = [(t, tts_8k_gemini(client, t)) for t in SCRIPTS[lang]]
 
     stream_sid, call_sid = uuid.uuid4().hex, "SIM-" + uuid.uuid4().hex[:12]
     patient_track = bytearray()
@@ -117,25 +148,31 @@ async def run(caller: str, lang: str, url: str):
                 await asyncio.sleep(CHUNK_MS / 1000)
 
         async def wait_bot_turn(timeout=30.0):
-            """Stream silence until the bot has spoken and then gone quiet for 1.5 s."""
+            """Stream silence until the bot has spoken and then gone quiet for 2.5 s.
+
+            2.5 s, not less: after a filler line the bot can pause ~1.7 s while a tool runs.
+            """
             bot_spoke.clear()
             t0 = time.monotonic()
             while time.monotonic() - t0 < timeout:
                 await send_audio(b"\0" * CHUNK_BYTES * 5)
-                if bot_spoke.is_set() and time.monotonic() - last_bot_audio > 1.5:
+                if bot_spoke.is_set() and time.monotonic() - last_bot_audio > 2.5:
                     return True
             return False
 
-        print("waiting for greeting…")
-        await wait_bot_turn()
-        for text, pcm in utterances:
-            print(f"PATIENT ▶ {text}")
-            await send_audio(pcm)
-            ok = await wait_bot_turn()
-            if not ok:
-                print("   (no bot reply within timeout)")
-        await send_audio(b"\0" * CHUNK_BYTES * 100)
-        await ws.send(json.dumps({"event": "stop", "stream_sid": stream_sid}))
+        try:
+            print("waiting for greeting…")
+            await wait_bot_turn()
+            for text, pcm in utterances:
+                print(f"PATIENT ▶ {text}")
+                await send_audio(pcm)
+                ok = await wait_bot_turn()
+                if not ok:
+                    print("   (no bot reply within timeout)")
+            await send_audio(b"\0" * CHUNK_BYTES * 100)
+            await ws.send(json.dumps({"event": "stop", "stream_sid": stream_sid}))
+        except websockets.ConnectionClosed:
+            print("bot hung up (end_call)")
         recv_task.cancel()
 
     n = max(len(patient_track), len(bot_track))

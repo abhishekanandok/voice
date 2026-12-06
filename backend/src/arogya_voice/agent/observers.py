@@ -48,6 +48,9 @@ class TerminalLogObserver(BaseObserver):
         self._llm_t0: float | None = None
         self._llm_first: float | None = None
         self._user_stop_t: float | None = None
+        # Pipecat pushes an InterruptionFrame at the start of every user turn, even when
+        # the bot is silent; it is only a real barge-in while the bot is speaking.
+        self._bot_speaking = False
 
     def _once(self, frame) -> bool:
         # A frame is pushed through every processor, and broadcast frames have an
@@ -104,15 +107,18 @@ class TerminalLogObserver(BaseObserver):
         elif isinstance(f, TTSStartedFrame) and isinstance(src, TTSService):
             emit(cid, "tts", f"synthesizing speech ({self._tts_label})")
         elif isinstance(f, BotStartedSpeakingFrame):
+            self._bot_speaking = True
             extra = ""
             if self._user_stop_t:
                 extra = f" — {int((time.perf_counter() - self._user_stop_t) * 1000)} ms after user turn ended"
                 self._user_stop_t = None
             emit(cid, "tts", f"bot started speaking{extra}")
         elif isinstance(f, BotStoppedSpeakingFrame):
+            self._bot_speaking = False
             emit(cid, "tts", "bot stopped speaking")
         elif isinstance(f, InterruptionFrame):
-            emit(cid, "vad", "user interrupted the bot (barge-in) → audio flushed")
+            if self._bot_speaking:
+                emit(cid, "vad", "user interrupted the bot (barge-in) → audio flushed")
         elif isinstance(f, MetricsFrame):
             for d in f.data:
                 if isinstance(d, TTFBMetricsData) and d.value:

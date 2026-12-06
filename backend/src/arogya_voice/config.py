@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     stt_model: str = "gemini-3.5-transcribe-live"
     tts_model: str = "gemini-3.8-flash-lite-tts"
     tts_voice: str = "Kore"
+    # Google Cloud TTS (Chirp 3 HD): service-account JSON path, relative to backend/. Empty = Gemini TTS.
+    google_tts_credentials: str = ""
+    cloud_tts_voice: str = "Kore"
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
 
