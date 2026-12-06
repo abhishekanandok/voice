@@ -2,6 +2,11 @@
 
 A healthcare voice agent for Indian patients. It uses Pipecat, the Gemini API (LLM, STT, TTS and embeddings), MongoDB Atlas, and Exotel for phone calls. The architecture is described in [project.md](project.md); conventions for working on the code are in [CLAUDE.md](CLAUDE.md).
 
+<img width="1898" height="1135" alt="image" src="https://github.com/user-attachments/assets/0995c317-45d6-4fa4-87f2-ef2c6a954e34" />
+<img width="1918" height="1139" alt="image" src="https://github.com/user-attachments/assets/3aaccd5f-33fa-4302-a426-22c449cfc369" />
+<img width="1911" height="1078" alt="image" src="https://github.com/user-attachments/assets/11fc44c2-1212-4d2c-a9ae-7ed16b557e4a" />
+
+
 ## Run (web test)
 
 Copy `backend/.env.example` to `backend/.env` and fill in the keys, then:
